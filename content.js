@@ -41,6 +41,14 @@
     const n = parseInt(prompt('How many times to scroll up?', '20'), 10);
     if (n > 0) run(n);
   });
+  addItem('Since a date...', () => {
+    const v = (prompt('Export messages since (DD/MM/YYYY or YYYY-MM-DD):', '') || '').trim();
+    let m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/), d;
+    if (m) d = new Date(+m[3], m[2] - 1, +m[1]);
+    else if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) d = new Date(+m[1], m[2] - 1, +m[3]);
+    if (!d || isNaN(d)) { if (v) alert('Invalid date: ' + v); return; }
+    run(Infinity, d.getTime());
+  });
   addItem('Whole conversation', () => run(Infinity));
 
   const optLabel = document.createElement('label');
@@ -244,7 +252,10 @@
   }
 
   // ---------- Flow ----------
-  async function run(maxScrolls) {
+  // Discord message ids (snowflakes) carry the creation time
+  const idTime = id => Number((id >> 22n) + 1420070400000n);
+
+  async function run(maxScrolls, since = 0) {
     const s = getScroller();
     if (!s) { alert('Open a Discord conversation first'); return; }
     const { list, sc } = s;
@@ -254,7 +265,9 @@
       const msgs = new Map();
       grab(list, msgs);
       let i = 0, stale = 0;
+      const oldest = () => { let o = null; for (const m of msgs.values()) if (o === null || m.id < o) o = m.id; return o; };
       while (i < maxScrolls && !cancel && sc) {
+        if (since && msgs.size && idTime(oldest()) < since) break;
         const before = msgs.size;
         sc.scrollTop = 0;
         await wait(1000);
@@ -270,7 +283,7 @@
       const partialScroll = cancel;
       cancel = false;
 
-      const arr = [...msgs.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+      const arr = [...msgs.values()].filter(m => idTime(m.id) >= since).sort((a, b) => (a.id < b.id ? -1 : 1));
       const files = [];
       if (optAtt.checked) await downloadAll(arr, files);
       const partial = partialScroll || cancel;
@@ -278,7 +291,7 @@
       const title = clean(document.title.replace(/^Discord\s*\|\s*/, '')) || 'conversation';
       const nAtt = arr.reduce((s, m) => s + m.atts.length, 0);
       const nOk = arr.reduce((s, m) => s + m.atts.filter(a => a.ok).length, 0);
-      const header = `${title}\n${location.href}\nExported at ${new Date().toLocaleString()}${partial ? ' (partial)' : ''}\n${arr.length} messages, ${nAtt} attachments (${nOk} downloaded)`;
+      const header = `${title}\n${location.href}\n${since ? 'Since ' + new Date(since).toLocaleDateString() + '\n' : ''}Exported at ${new Date().toLocaleString()}${partial ? ' (partial)' : ''}\n${arr.length} messages, ${nAtt} attachments (${nOk} downloaded)`;
       const enc = new TextEncoder();
       files.unshift(
         { name: 'conversation.txt', data: enc.encode(buildTxt(arr, header)) },

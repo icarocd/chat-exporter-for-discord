@@ -18,6 +18,7 @@ Open a conversation (server channel, DM or group DM). An "⇩ Export" button sho
 
 - **Only what is on screen**: exports the messages already loaded
 - **Last N scrolls...**: scrolls up N times, then exports
+- **Since a date...**: scrolls up until it reaches the given date, then exports only messages from that day on
 - **Whole conversation**: scrolls up to the start of the history, then exports
 - **Download attachments**: checkbox to include or skip attachment files
 
